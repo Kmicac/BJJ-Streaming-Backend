@@ -1,0 +1,158 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Videos table
+model Video {
+  id           String   @id @default(uuid())
+  source       String   // youtube, vimeo, etc.
+  sourceId     String   @map("source_id")
+  title        String
+  description  String?  @db.Text
+  duration     Int?     // duration in seconds
+  thumbnailUrl String?  @map("thumbnail_url")
+  metadata     Json?    // additional metadata as JSON
+  status       String   @default("pending") // pending, processing, completed, failed
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  clips       Clip[]
+  eventVideos EventVideo[]
+
+  @@unique([source, sourceId])
+  @@index([source, sourceId])
+  @@index([status])
+  @@index([createdAt])
+  @@map("videos")
+}
+
+// Clips table - segments of videos
+model Clip {
+  id          String   @id @default(uuid())
+  videoId     String   @map("video_id")
+  startTime   Float    @map("start_time") // start time in seconds
+  endTime     Float    @map("end_time") // end time in seconds
+  duration    Float    // duration in seconds
+  title       String?
+  description String?  @db.Text
+  metadata    Json?    // technique, position, outcome, etc.
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  video              Video              @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  athleteAppearances AthleteAppearance[]
+
+  @@index([videoId])
+  @@index([createdAt])
+  @@map("clips")
+}
+
+// Athletes table
+model Athlete {
+  id          String   @id @default(uuid())
+  name        String
+  nickname    String?
+  aliases     String[] // alternative names
+  team        String?
+  belt        String?  // white, blue, purple, brown, black
+  weightClass String?  @map("weight_class")
+  nationality String?
+  birthDate   DateTime? @map("birth_date")
+  biography   String?  @db.Text
+  metadata    Json?    // social media, rankings, etc.
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  appearances AthleteAppearance[]
+
+  @@index([name])
+  @@index([team])
+  @@map("athletes")
+}
+
+// Athlete appearances in clips
+model AthleteAppearance {
+  id            String   @id @default(uuid())
+  clipId        String   @map("clip_id")
+  athleteId     String   @map("athlete_id")
+  role          String   // competitor_1, competitor_2, referee, corner
+  confidence    Float?   @default(1.0) // 0.0 to 1.0 for AI detection confidence
+  detectionType String   @default("manual") @map("detection_type") // manual, ai_face, ai_name
+  outcome       String?  // win, loss, draw
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  // Relations
+  clip    Clip    @relation(fields: [clipId], references: [id], onDelete: Cascade)
+  athlete Athlete @relation(fields: [athleteId], references: [id], onDelete: Cascade)
+
+  @@unique([clipId, athleteId, role])
+  @@index([clipId])
+  @@index([athleteId])
+  @@map("athlete_appearances")
+}
+
+// Events table - tournaments, championships
+model Event {
+  id           String   @id @default(uuid())
+  name         String
+  date         DateTime
+  endDate      DateTime? @map("end_date")
+  location     String?
+  city         String?
+  country      String?
+  organization String? // IBJJF, ADCC, etc.
+  category     String?  // gi, nogi, mma
+  metadata     Json?    // divisions, rules, etc.
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  eventVideos EventVideo[]
+
+  @@index([date])
+  @@index([organization])
+  @@index([category])
+  @@map("events")
+}
+
+// Many-to-many relation between Events and Videos
+model EventVideo {
+  id        String   @id @default(uuid())
+  eventId   String   @map("event_id")
+  videoId   String   @map("video_id")
+  division  String?  // weight class or division
+  round     String?  // preliminary, semifinal, final
+  createdAt DateTime @default(now()) @map("created_at")
+
+  // Relations
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  video Video @relation(fields: [videoId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, videoId])
+  @@index([eventId])
+  @@index([videoId])
+  @@map("event_videos")
+}
+
+// Users table for authentication
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  password  String   // hashed password
+  name      String?
+  role      String   @default("user") // user, admin, moderator
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([email])
+  @@map("users")
+}
