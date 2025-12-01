@@ -47,3 +47,7 @@ prisma/.env
 temp/
 tmp/
 *.tmp
+
+# pnpm
+.pnpm-store/
+pnpm-lock.yaml
