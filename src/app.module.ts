@@ -13,6 +13,7 @@ import { AuthModule } from './modules/auth/auth.module';
 import { SearchModule } from './modules/search/search.module';
 import { ProcessingModule } from './modules/processing/processing.module';
 import { VideoIngestionModule } from './modules/video-ingestion/video-ingestion.module';
+import { AiProcessingModule } from './modules/ai-processing/ai-processing.module';
 import { KafkaModule } from './modules/kafka/kafka.module';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { RolesGuard } from './common/guards/roles.guard';
@@ -70,6 +71,7 @@ import { LoggingInterceptor } from './common/interceptors/logging.interceptor';
     SearchModule,
     ProcessingModule,
     VideoIngestionModule,
+    AiProcessingModule,
   ],
   providers: [
     // Global JWT Guard (can be bypassed with @Public())

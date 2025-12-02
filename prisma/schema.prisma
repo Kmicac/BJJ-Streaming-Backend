@@ -24,7 +24,8 @@ model Video {
   // Relations
   clips       Clip[]
   eventVideos EventVideo[]
-  ingestion     VideoIngestion?
+  ingestion   VideoIngestion?
+  processing  VideoProcessing?
 
   @@unique([source, sourceId])
   @@index([source, sourceId])
@@ -73,6 +74,7 @@ model Athlete {
 
   // Relations
   appearances AthleteAppearance[]
+  detections  AthleteDetection[]
 
   @@index([name])
   @@index([team])
@@ -158,6 +160,7 @@ model User {
   @@map("users")
 }
 
+// Video Ingestion - YouTube download tracking
 model VideoIngestion {
   id            String          @id @default(uuid())
   videoId       String          @unique
@@ -195,4 +198,154 @@ enum IngestionStatus {
   DOWNLOADED
   FAILED
   CANCELLED
+}
+
+// Video Processing - Track AI processing status
+model VideoProcessing {
+  id                    String                @id @default(uuid())
+  videoId               String                @unique
+  video                 Video                 @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  
+  // Processing status
+  status                ProcessingStatus      @default(PENDING)
+  progress              Int                   @default(0) // 0-100
+  
+  // Pipeline stages
+  sceneDetectionDone    Boolean               @default(false)
+  ocrDone               Boolean               @default(false)
+  audioTranscriptDone   Boolean               @default(false)
+  clipGenerationDone    Boolean               @default(false)
+  
+  // Results summary
+  totalScenes           Int?
+  totalDetections       Int?
+  totalClipsGenerated   Int?
+  
+  // Timestamps
+  startedAt             DateTime?
+  completedAt           DateTime?
+  failedAt              DateTime?
+  errorMessage          String?               @db.Text
+  
+  createdAt             DateTime              @default(now())
+  updatedAt             DateTime              @updatedAt
+  
+  // Relations
+  detections            AthleteDetection[]
+  
+  @@index([status])
+  @@index([videoId])
+  @@map("video_processing")
+}
+
+enum ProcessingStatus {
+  PENDING
+  ANALYZING
+  GENERATING_CLIPS
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+// Athlete Detection - AI-detected athlete appearances
+model AthleteDetection {
+  id                String                @id @default(uuid())
+  videoProcessingId String                @map("video_processing_id")
+  videoProcessing   VideoProcessing       @relation(fields: [videoProcessingId], references: [id], onDelete: Cascade)
+  
+  athleteId         String?               @map("athlete_id")
+  athlete           Athlete?              @relation(fields: [athleteId], references: [id], onDelete: SetNull)
+  
+  // Detection info
+  detectedName      String                @map("detected_name") // Raw text detected
+  timestamp         Float                 // Position in video (seconds)
+  duration          Float?                // Duration of appearance (seconds)
+  
+  // Detection method
+  method            DetectionMethod
+  confidence        Float                 @default(0.0) // 0.0 to 1.0
+  
+  // Review status
+  status            DetectionStatus       @default(PENDING)
+  reviewedBy        String?               @map("reviewed_by") // User ID who reviewed
+  reviewedAt        DateTime?             @map("reviewed_at")
+  
+  // Metadata
+  metadata          Json?                 // Frame coordinates, audio snippet, etc.
+  
+  createdAt         DateTime              @default(now()) @map("created_at")
+  updatedAt         DateTime              @updatedAt @map("updated_at")
+  
+  @@index([videoProcessingId])
+  @@index([athleteId])
+  @@index([status])
+  @@index([timestamp])
+  @@map("athlete_detections")
+}
+
+enum DetectionMethod {
+  OCR              // Text from scoreboard
+  AUDIO            // Voice recognition
+  MANUAL           // Manual annotation
+  COMBINED         // Multiple methods
+}
+
+enum DetectionStatus {
+  PENDING          // Awaiting review
+  APPROVED         // Confirmed correct
+  REJECTED         // Confirmed incorrect
+  UNCERTAIN        // Needs manual review
+}
+
+// Processing Job - Track individual processing tasks
+model ProcessingJob {
+  id            String          @id @default(uuid())
+  videoId       String          @map("video_id")
+  
+  // Job info
+  type          JobType
+  priority      Int             @default(5) // 1-10
+  status        JobStatus       @default(QUEUED)
+  
+  // Execution
+  attempts      Int             @default(0)
+  maxAttempts   Int             @default(3) @map("max_attempts")
+  
+  // Input/Output
+  input         Json?           // Job parameters
+  output        Json?           // Job results
+  errorMessage  String?         @map("error_message") @db.Text
+  
+  // Timestamps
+  queuedAt      DateTime        @default(now()) @map("queued_at")
+  startedAt     DateTime?       @map("started_at")
+  completedAt   DateTime?       @map("completed_at")
+  failedAt      DateTime?       @map("failed_at")
+  
+  createdAt     DateTime        @default(now()) @map("created_at")
+  updatedAt     DateTime        @updatedAt @map("updated_at")
+  
+  @@index([videoId])
+  @@index([status])
+  @@index([type])
+  @@map("processing_jobs")
+}
+
+enum JobType {
+  DOWNLOAD_VIDEO
+  EXTRACT_SCENES
+  RUN_OCR
+  TRANSCRIBE_AUDIO
+  DETECT_FACES
+  GENERATE_CLIPS
+  ASSOCIATE_ATHLETES
+}
+
+enum JobStatus {
+  QUEUED
+  PROCESSING
+  COMPLETED
+  FAILED
+  CANCELLED
+  RETRYING
 }
