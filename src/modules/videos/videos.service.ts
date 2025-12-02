@@ -1,6 +1,6 @@
 import { Injectable, ConflictException, NotFoundException } from '@nestjs/common';
-import { InjectQueue } from '@nestjs/bull';
-import { Queue } from 'bull';
+import { InjectQueue } from '@nestjs/bullmq';
+import { Queue } from 'bullmq';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../config/prisma.module';
 import { PaginationDto, PaginatedResponseDto } from '../../common/dto/pagination.dto';
@@ -109,7 +109,7 @@ export class VideosService {
       throw new NotFoundException('Video not found');
     }
 
-    await this.videoQueue.add({ videoId: id });
+    await this.videoQueue.add('process-video', { videoId: id });
     return { message: 'Video processing enqueued', videoId: id };
   }
 }

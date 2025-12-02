@@ -1,23 +1,29 @@
 import { Module, Injectable, Logger } from '@nestjs/common';
-import { Process, Processor } from '@nestjs/bull';
-import { Job } from 'bull';
-import { BullModule } from '@nestjs/bull';
+import { Processor, WorkerHost } from '@nestjs/bullmq';
+import { Job } from 'bullmq';
+import { BullModule } from '@nestjs/bullmq';
 import { PrismaService } from '../../config/prisma.module';
 import { KafkaService } from '../kafka/kafka.module';
 
 // Processor
 @Processor('video-processing')
 @Injectable()
-export class VideoProcessingProcessor {
+export class VideoProcessingProcessor extends WorkerHost {
   private readonly logger = new Logger(VideoProcessingProcessor.name);
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly kafka: KafkaService,
-  ) {}
+  ) {
+    super();
+  }
 
-  @Process('process-video')
-  async handleVideoProcessing(job: Job) {
+  async process(job: Job) {
+    if (job.name !== 'process-video') {
+      this.logger.warn(`Unhandled job name: ${job.name}`);
+      return;
+    }
+
     this.logger.log(`Processing video job ${job.id} started`);
     const { videoId, source, sourceId, title } = job.data;
 
@@ -37,17 +43,17 @@ export class VideoProcessingProcessor {
       // - Detect key moments (submissions, sweeps, etc.)
       
       this.logger.log(`Simulating processing for video: ${title}`);
-      await job.progress(25);
+      await job.updateProgress(25);
       await this.sleep(2000);
 
       // Mock: Create sample clips
       this.logger.log(`Creating sample clips for video: ${videoId}`);
-      await job.progress(50);
+      await job.updateProgress(50);
       await this.sleep(2000);
 
       // Mock: Detect athletes
       this.logger.log(`Detecting athletes in video: ${videoId}`);
-      await job.progress(75);
+      await job.updateProgress(75);
       await this.sleep(2000);
 
       // Update video status to completed
@@ -56,7 +62,7 @@ export class VideoProcessingProcessor {
         data: { status: 'completed' },
       });
 
-      await job.progress(100);
+      await job.updateProgress(100);
 
       // Publish completion event to Kafka
       await this.kafka.publish('video.processed', {

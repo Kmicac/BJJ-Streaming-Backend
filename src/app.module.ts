@@ -2,7 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_GUARD, APP_FILTER, APP_INTERCEPTOR } from '@nestjs/core';
 import { LoggerModule } from 'nestjs-pino';
-import { BullModule } from '@nestjs/bull';
+import { BullModule } from '@nestjs/bullmq';
 import { PrismaModule } from './config/prisma.module';
 import { RedisModule } from './config/redis.module';
 import { VideosModule } from './modules/videos/videos.module';
@@ -12,6 +12,7 @@ import { EventsModule } from './modules/events/events.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { SearchModule } from './modules/search/search.module';
 import { ProcessingModule } from './modules/processing/processing.module';
+import { VideoIngestionModule } from './modules/video-ingestion/video-ingestion.module';
 import { KafkaModule } from './modules/kafka/kafka.module';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { RolesGuard } from './common/guards/roles.guard';
@@ -49,7 +50,7 @@ import { LoggingInterceptor } from './common/interceptors/logging.interceptor';
 
     // Bull Queue
     BullModule.forRoot({
-      redis: {
+      connection: {
         host: process.env.REDIS_HOST || 'localhost',
         port: parseInt(process.env.REDIS_PORT, 10) || 6379,
       },
@@ -68,6 +69,7 @@ import { LoggingInterceptor } from './common/interceptors/logging.interceptor';
     EventsModule,
     SearchModule,
     ProcessingModule,
+    VideoIngestionModule,
   ],
   providers: [
     // Global JWT Guard (can be bypassed with @Public())
