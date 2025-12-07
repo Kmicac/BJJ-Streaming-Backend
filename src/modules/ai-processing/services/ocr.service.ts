@@ -26,29 +26,31 @@ export class OcrService {
   /**
    * Initialize Tesseract worker
    */
-  async initialize(): Promise<void> {
-    if (this.isInitialized) {
-      return;
-    }
-
-    try {
-      this.logger.log('Initializing Tesseract OCR worker...');
-      this.worker = await createWorker('eng');
-      
-      // Configure for better detection of names
-      await this.worker.setParameters({
-        tessedit_char_whitelist:
-          'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz ',
-        preserve_interword_spaces: '1',
-      });
-
-      this.isInitialized = true;
-      this.logger.log('Tesseract OCR worker initialized successfully');
-    } catch (error) {
-      this.logger.error('Failed to initialize Tesseract worker:', error);
-      throw error;
-    }
+async initialize(): Promise<void> {
+  if (this.isInitialized) {
+    return;
   }
+
+  try {
+    this.logger.log('Initializing Tesseract OCR worker...');
+    
+    // Initialize with multiple languages: English, Spanish, Portuguese
+    this.worker = await createWorker(['eng', 'spa', 'por']);
+    
+    // Configure for better detection of names (including Spanish/Portuguese characters)
+    await this.worker.setParameters({
+      tessedit_char_whitelist:
+        'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzÁÉÍÓÚáéíóúÀÈÌÒÙàèìòùÂÊÎÔÛâêîôûÃÕãõÇç ',
+      preserve_interword_spaces: '1',
+    });
+
+    this.isInitialized = true;
+    this.logger.log('Tesseract OCR worker initialized successfully with eng+spa+por');
+  } catch (error) {
+    this.logger.error('Failed to initialize Tesseract worker:', error);
+    throw error;
+  }
+}
 
   /**
    * Preprocess image for better OCR results
